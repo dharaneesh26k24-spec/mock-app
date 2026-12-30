@@ -12,4 +12,4 @@ Install on a connected phone with `adb install -r <file>.apk`, or with
 `flutter install` from `Source-Code/`.
 
 Release builds currently use the Flutter debug signing config. Configure a production
-keystore before publishing to a store.
+keystore before publishing to a store
