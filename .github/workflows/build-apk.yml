@@ -1,0 +1,99 @@
+name: Build PantryMate APK & QR Code
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "Source-Code/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Initialize Android runner files (preserving custom manifest and icons)
+        working-directory: Source-Code
+        run: |
+          if [ ! -f android/build.gradle ] && [ ! -f android/build.gradle.kts ]; then
+            mkdir -p /tmp/pm_android_backup
+            cp android/app/src/main/AndroidManifest.xml /tmp/pm_android_backup/AndroidManifest.xml
+            cp -r android/app/src/main/res /tmp/pm_android_backup/res
+            flutter create --platforms=android --org com.pantrymate --project-name pantrymate .
+            cp /tmp/pm_android_backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+            cp -rf /tmp/pm_android_backup/res/. android/app/src/main/res/
+          fi
+
+      - name: Install dependencies
+        working-directory: Source-Code
+        run: flutter pub get
+
+      - name: Run Flutter analyzer
+        working-directory: Source-Code
+        run: flutter analyze
+
+      - name: Run Flutter unit and widget tests
+        working-directory: Source-Code
+        run: flutter test
+
+      - name: Build release APK
+        working-directory: Source-Code
+        run: |
+          flutter build apk --release
+          mkdir -p ../apk
+          cp build/app/outputs/flutter-apk/app-release.apk ../apk/pantrymate-1.0.0.apk
+          ls -lh ../apk/pantrymate-1.0.0.apk
+          sha256sum ../apk/pantrymate-1.0.0.apk
+
+      - name: Generate QR code for GitHub Release APK download
+        run: |
+          python3 -m pip install --quiet qrcode[pil]
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/v1.0.0/pantrymate-1.0.0.apk"
+          python3 -c "import qrcode; img = qrcode.make('$DOWNLOAD_URL'); img.save('apk/pantrymate-download-qr.png')"
+          echo "DOWNLOAD_URL=$DOWNLOAD_URL" >> "$GITHUB_ENV"
+          echo "### PantryMate v1.0.0 Download" >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct APK URL: $DOWNLOAD_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "QR code image uploaded as artifact and release asset: \`pantrymate-download-qr.png\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK and QR code artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pantrymate-1.0.0-release
+          path: |
+            apk/pantrymate-1.0.0.apk
+            apk/pantrymate-download-qr.png
+
+      - name: Publish GitHub Release v1.0.0 with APK and QR code
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: PantryMate v1.0.0
+          body: |
+            Direct APK download for Android:
+            ${{ env.DOWNLOAD_URL }}
+
+            Scan `pantrymate-download-qr.png` attached below with your phone camera to download and install PantryMate.
+          files: |
+            apk/pantrymate-1.0.0.apk
+            apk/pantrymate-download-qr.png
