@@ -1,0 +1,24 @@
+name: pantrymate
+description: PantryMate — a local-first Flutter Android app to manage household pantry items, meal plans, and grocery shopping lists.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  path: ^1.9.0
+  shared_preferences: ^2.3.2
+  sqflite: ^2.3.3+1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/branding/pantrymate_logo.png
